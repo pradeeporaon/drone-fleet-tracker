@@ -1,206 +1,95 @@
 # Drone Fleet Tracker
 
-A full-stack web application for managing drone fleet records through a web interface and RESTful API. The application supports drone registration, retrieval, updating and deletion, with MongoDB for persistent data storage.
+A multi-tenant drone fleet management application. Admins manage drones and client accounts inside their workspace. Clients see only drones assigned to them and can submit flight requests for review.
 
-**Live Demo:** https://drone-fleet-tracker-frontend.onrender.com/
+**Frontend demo:** https://drone-fleet-tracker-frontend.onrender.com/
 
-**GitHub:** https://github.com/pradeeporaon/drone-fleet-tracker
+**Repository:** https://github.com/pradeeporaon/drone-fleet-tracker
 
-## Features
+## Stack
 
-- Register new drones.
-- View all registered drones.
-- Retrieve individual drone records.
-- Update existing drone information.
-- Delete drone records.
-- Store drone information in MongoDB.
-- Interact with the backend through a React-based interface.
-- Access the deployed application through Render.
+- React, Vite and React Router
+- Node.js and Express
+- MongoDB Atlas with Mongoose
+- JWT authentication and bcrypt password hashing
 
-## Technology Stack
+## Local setup
 
-**Frontend**
-- React.js
-- Vite
-- JavaScript
-- HTML5
-- CSS3
+Use Node.js 22 or newer.
 
-**Backend**
-- Node.js
-- Express.js
-- REST API
+### Backend
 
-**Database**
-- MongoDB
-- Mongoose
-
-**Deployment and Tools**
-- Render
-- Git
-- GitHub
-- VS Code
-- Thunder Client / Postman
-
-## System Architecture
-
-The application follows a client-server architecture.
-
-```text
-React Frontend (Vite)
-        |
-        | HTTP Requests / JSON
-        |
-Express.js REST API
-        |
-        | Mongoose
-        |
-    MongoDB
-```
-
-### Request Flow
-
-1. The user performs an operation through the React frontend.
-2. The frontend sends an HTTP request to the Express backend.
-3. Express processes the request through the appropriate API route.
-4. Mongoose interacts with MongoDB.
-5. The backend returns a JSON response to the frontend.
-6. The frontend updates the displayed information.
-
-## API Endpoints
-
-Base URL (local): `http://localhost:3000`
-
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/api/health` | Check API health |
-| GET | `/api/drones` | Retrieve all drones |
-| GET | `/api/drones/:id` | Retrieve a drone by ID |
-| POST | `/api/drones` | Register a new drone |
-| PUT | `/api/drones/:id` | Update a drone |
-| DELETE | `/api/drones/:id` | Delete a drone |
-
-## Drone Data Model
-
-The drone records use the following fields:
-
-| Field | Type | Description |
-|---|---|---|
-| serialNumber | String | Unique drone identifier |
-| model | String | Drone model name |
-| status | String | Operational status |
-| flightHours | Number | Recorded flight hours |
-
-Supported status values:
-- active
-- under_maintenance
-- retired
-
-## Local Installation and Setup
-
-### Prerequisites
-
-- Node.js 22 or newer
-- MongoDB local installation or MongoDB Atlas account
-- Git
-- VS Code
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/pradeeporaon/drone-fleet-tracker.git
-cd drone-fleet-tracker
-```
-
-### 2. Configure the backend
-
-```bash
+```powershell
 cd server
 npm install
+Copy-Item .env.example .env
 ```
 
-Create a `.env` file using `.env.example` as a reference.
+Set `MONGODB_URI` and a long random `JWT_SECRET` in `server/.env`, then start the API:
 
-Configure your MongoDB connection string:
-
-```env
-MONGODB_URI=your_mongodb_connection_string
-PORT=3000
-```
-
-Keep your `.env` file private. Never commit database credentials to GitHub.
-
-### 3. Start the backend
-
-```bash
+```powershell
 npm run dev
 ```
 
-The API runs locally at:
+The API listens on `http://localhost:3000`. Check `http://localhost:3000/api/health`.
 
-`http://localhost:3000`
+### Frontend
 
-Check the health endpoint:
+In another terminal:
 
-`http://localhost:3000/api/health`
-
-### 4. Start the frontend
-
-Open another terminal:
-
-```bash
+```powershell
 cd client
 npm install
-```
-
-Configure the frontend API URL in the appropriate Vite environment file:
-
-```env
-VITE_API_URL=http://localhost:3000
-```
-
-Start the frontend:
-
-```bash
+Copy-Item .env.example .env
 npm run dev
 ```
 
-Open the local URL displayed by Vite in your browser.
+`VITE_API_URL` is the API origin, such as `http://localhost:3000`. The frontend falls back to that origin when the variable is not set. Vite variables are public; never put credentials or secrets in a `VITE_` variable.
 
-## Deployment
+## Roles and workspace access
 
-The application is deployed using Render.
+- Admin APIs use the workspace ID from the verified JWT. Client accounts are created inside that workspace, and drone reads, writes and assignments are scoped to it.
+- Client drone reads are limited to drones assigned to the signed-in client in that workspace.
+- Clients can request flights only for active drones assigned to them. Admins can review requests and change their status within their workspace.
+- Passwords are hashed with bcrypt and are never returned by the user APIs.
 
-- Frontend: https://drone-fleet-tracker-frontend.onrender.com/
-- Backend: Deployed separately on Render.
-- Database: MongoDB Atlas.
+## API
 
-The frontend communicates with the deployed backend through REST API requests.
+All routes below are under `/api`. Except for health and authentication, routes require `Authorization: Bearer <token>`.
 
-## Future Improvements
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET | `/health` | Public | API health check |
+| POST | `/auth/register` | Public | Create an admin workspace and account |
+| POST | `/auth/login` | Public | Sign in |
+| GET | `/drones` | Admin, client | List workspace drones; clients see assigned drones only |
+| GET | `/drones/:id` | Admin, client | Read a workspace drone; clients must be assigned |
+| POST | `/drones` | Admin | Create a drone |
+| PUT | `/drones/:id` | Admin | Update drone details |
+| DELETE | `/drones/:id` | Admin | Delete a drone |
+| PUT | `/drones/:id/assign` | Admin | Assign a same-workspace client |
+| PUT | `/drones/:id/unassign` | Admin | Remove a client assignment |
+| GET | `/users/clients` | Admin | List same-workspace client accounts and assignment counts |
+| POST | `/users/clients` | Admin | Create a client account in the admin workspace |
+| PATCH | `/users/clients/:id` | Admin | Update a same-workspace client's name or email |
+| GET | `/flight-requests` | Admin, client | List workspace requests; clients see their own |
+| POST | `/flight-requests` | Client | Submit a flight request |
+| PATCH | `/flight-requests/:id/status` | Admin | Approve, reject or complete a request |
 
-- Automated API testing using Jest and Supertest.
-- Input validation and centralized error handling.
-- Pagination and filtering.
-- Authentication and authorization.
-- Flight record management.
-- Maintenance scheduling and tracking.
-- CI/CD using GitHub Actions.
-- Docker containerization.
+Flight requests use `pending`, `approved`, `rejected` and `completed` statuses. New submissions must be in the future and cannot overlap a pending or approved request for the same drone.
 
-## Learning Outcomes
+## Existing drone data
 
-- Developed RESTful APIs using Node.js and Express.
-- Implemented CRUD operations.
-- Worked with MongoDB and Mongoose for data persistence.
-- Integrated a React frontend with backend APIs.
-- Debugged frontend and backend integration issues.
-- Deployed a full-stack application using Render.
+The drone model uses `workspaceId` and `assignedClientIds`, with serial numbers unique within a workspace. If an existing database has drones without a workspace, `server/migrateDrones.js` supports an explicit dry run. Set `MIGRATION_WORKSPACE_ID` to the intended workspace ID, review the output, then run `node migrateDrones.js --apply` from `server` to assign unscoped drone records. The script does not change indexes or run automatically at server startup. Review any legacy global serial-number index separately before changing it.
 
-## Author
+No migration command is run as part of normal startup. Keep database credentials in ignored `.env` files; do not commit them.
 
-**Pradeep Oraon**
+## Verification commands
 
-GitHub: https://github.com/pradeeporaon
+```powershell
+cd client
+npm run build
+npm run lint
+```
 
-LinkedIn: https://linkedin.com/in/pradeep-oroan/
+The server package currently has no automated test script. Backend files can be syntax checked with `node --check <file>`.

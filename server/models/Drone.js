@@ -34,8 +34,13 @@ const schema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Workspace',
     required: true
-  }
+  },
 
+  // Clients in the same workspace who are allowed to access this drone.
+  assignedClientIds: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  }]
 }, {
   timestamps: true
 });

@@ -9,30 +9,38 @@ const Workspace = require('../models/Workspace');
 
 const router = express.Router();
 
+function isValidEmail(email) {
+  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
 // ADMIN REGISTRATION
 router.post('/register', async (req, res) => {
   try {
-    const { name, email, password, workspaceName } = req.body;
+    const { name, email, password, workspaceName } = req.body || {};
 
-    if (!name || !email || !password || !workspaceName) {
+    if (
+      typeof name !== 'string' ||
+      typeof email !== 'string' ||
+      typeof password !== 'string' ||
+      typeof workspaceName !== 'string'
+    ) {
       return res.status(400).json({
         message: 'All fields are required.'
       });
     }
 
-    if (password.length < 8) {
-      return res.status(400).json({
-        message: 'Password must contain at least 8 characters.'
-      });
-    }
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return res.status(400).json({
-        message: 'Please enter a valid email address.'
-      });
-    }
-
+    const cleanName = name.trim();
+    const cleanWorkspaceName = workspaceName.trim();
     const normalizedEmail = email.trim().toLowerCase();
+    if (!cleanName || cleanName.length > 100 || !cleanWorkspaceName || cleanWorkspaceName.length > 100 || !isValidEmail(normalizedEmail)) {
+      return res.status(400).json({ message: 'Enter a valid name, email and workspace name.' });
+    }
+
+    if (password.length < 8 || Buffer.byteLength(password, 'utf8') > 72) {
+      return res.status(400).json({
+        message: 'Password must contain 8 to 72 UTF-8 bytes.'
+      });
+    }
 
     const existingUser = await User.findOne({
       email: normalizedEmail
@@ -56,7 +64,7 @@ router.post('/register', async (req, res) => {
 
     await Workspace.create({
       _id: workspaceId,
-      name: workspaceName.trim(),
+      name: cleanWorkspaceName,
       ownerId: userId
     });
 
@@ -65,7 +73,7 @@ router.post('/register', async (req, res) => {
     try {
       user = await User.create({
         _id: userId,
-        name: name.trim(),
+        name: cleanName,
         email: normalizedEmail,
         password: hashedPassword,
         role: 'admin',
@@ -117,9 +125,9 @@ router.post('/register', async (req, res) => {
 // USER LOGIN
 router.post('/login', async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
 
-    if (!email || !password) {
+    if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
       return res.status(400).json({
         message: 'Email and password are required.'
       });
@@ -129,9 +137,12 @@ router.post('/login', async (req, res) => {
       throw new Error('JWT_SECRET is not configured.');
     }
 
-    const user = await User.findOne({
-      email: email.trim().toLowerCase()
-    }).select('+password');
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!isValidEmail(normalizedEmail)) {
+      return res.status(401).json({ message: 'Invalid email or password.' });
+    }
+
+    const user = await User.findOne({ email: normalizedEmail }).select('+password');
 
     if (!user) {
       return res.status(401).json({
